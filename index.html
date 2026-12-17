@@ -1091,7 +1091,15 @@
       }
 
       const card = quizDeck[quizIndex];
-      const isCorrect = typedAnswer.toLocaleLowerCase("de-DE") === card.german.trim().toLocaleLowerCase("de-DE");
+      const normalizeTypedAnswer = value => value.trim().toLocaleLowerCase("de-DE");
+      const normalizedTypedAnswer = normalizeTypedAnswer(typedAnswer);
+      const acceptedForms = [normalizeTypedAnswer(card.german)];
+      if (activeMode === "plural" && card.form) acceptedForms.push(normalizeTypedAnswer(card.form));
+      const isCorrect = acceptedForms.includes(normalizedTypedAnswer);
+      const correctAnswerText = activeMode === "plural" && card.form
+        ? `Số ít: ${card.german} | Số nhiều: ${card.form}`
+        : card.german;
+
       quizAnswered = true;
       answerInput.disabled = true;
       document.getElementById("quiz-submit-answer").disabled = true;
@@ -1107,8 +1115,13 @@
           advanceQuiz();
         }, 2000);
       } else {
-        quizMistakes.push({ prompt: card.meaning, selected: typedAnswer, correct: card.german });
-        feedback.textContent = `Chưa đúng. Đáp án là: ${card.german}`;
+        const mistake = { prompt: card.meaning, selected: typedAnswer, correct: correctAnswerText };
+        if (activeMode === "plural" && card.form) {
+          mistake.singular = card.german;
+          mistake.plural = card.form;
+        }
+        quizMistakes.push(mistake);
+        feedback.textContent = `Chưa đúng. Đáp án đúng: ${correctAnswerText}`;
         feedback.className = "quiz-feedback is-wrong";
         document.getElementById("quiz-progress-value").style.width = `${(quizIndex + 1) / quizDeck.length * 100}%`;
       }
@@ -1292,7 +1305,11 @@
       }
       quizMistakes.forEach(mistake => {
         const item = document.createElement("li");
-        item.textContent = `${mistake.prompt}: đáp án đúng “${mistake.correct}” (đã chọn “${mistake.selected}”)`;
+        if (mistake.singular && mistake.plural) {
+          item.textContent = `${mistake.prompt}: Số ít “${mistake.singular}”, số nhiều “${mistake.plural}” (đã nhập “${mistake.selected}”)`;
+        } else {
+          item.textContent = `${mistake.prompt}: đáp án đúng “${mistake.correct}” (đã chọn “${mistake.selected}”)`;
+        }
         missedList.append(item);
       });
     }
