@@ -543,6 +543,7 @@
       "Vocab/noun1.xlsx": "plural",
       "Vocab/noun2.xlsx": "plural",
       "Vocab/noun3.xlsx": "plural",
+      "Vocab/noun4_giadinh.xlsx": "plural",
       "Vocab/thungay.xlsx": "noPlural",
       "Vocab/dongtubatquytac.xlsx": "verbs",
       "Vocab/dongtucoquytac.xlsx": "regularVerbs",
@@ -651,7 +652,7 @@
     function inferRepoFileMode(path) {
       if (repoFileModes[path]) return repoFileModes[path];
       const filename = path.split("/").at(-1).toLowerCase();
-      if (/^noun\d*\.xlsx?$/.test(filename)) return "plural";
+      if (/^noun/i.test(filename)) return "plural";
       if (/tudon|single.?words?/.test(filename)) return "singleWords";
       if (/thungay|weekday/.test(filename)) return "noPlural";
       if (/dongtu.*batquy|irregular/.test(filename)) return "verbs";
