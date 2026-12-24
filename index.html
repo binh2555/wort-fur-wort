@@ -407,7 +407,7 @@
             <label class="page-filter" id="page-filter" for="chapter-filter" hidden>
               Chương
               <select id="chapter-filter" aria-label="Chọn chương từ vựng">
-                <option value="0">Tất cả chương</option>
+                <option value="">Tất cả chương</option>
               </select>
             </label>
           </div>
@@ -603,7 +603,7 @@
     const storageKey = "wort-fur-wort-progress-v1";
     let activeMode = "plural";
     let cards = cardSets[activeMode];
-    let selectedChapter = 0;
+    let selectedChapter = "";
     let allWordsLoadPromise = null;
     let currentIndex = 0;
     let practiceMode = "flashcards";
@@ -659,7 +659,7 @@
             german: german || form,
             form: german ? form : "",
             meaning: String(row[2] ?? "").trim(),
-            chapter: Number.isFinite(Number(row[3])) && String(row[3] ?? "").trim() ? Number(row[3]) : null,
+            chapter: String(row[3] ?? "").trim(),
             example: String(row[4] ?? "").trim(),
             partOfSpeech: String(row[5] ?? "").trim()
           };
@@ -832,17 +832,21 @@
     }
 
     function getCardsForMode(mode) {
-      if (mode !== "allWords" || selectedChapter === 0) return cardSets[mode];
+      if (mode !== "allWords" || selectedChapter === "") return cardSets[mode];
       return cardSets.allWords.filter(card => card.chapter === selectedChapter);
     }
 
     function updateChapterOptions() {
       const select = document.getElementById("chapter-filter");
-      const chapters = [...new Set(cardSets.allWords.map(card => card.chapter).filter(Number.isSafeInteger))].sort((a, b) => a - b);
-      select.replaceChildren(new Option("Tất cả chương", "0"));
-      chapters.forEach(chapter => select.add(new Option(`Chương ${chapter}`, String(chapter))));
-      if (!chapters.includes(selectedChapter)) selectedChapter = 0;
-      select.value = String(selectedChapter);
+      const chapters = [...new Set(cardSets.allWords.map(card => card.chapter).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "vi", { numeric: true, sensitivity: "base" }));
+      select.replaceChildren(new Option("Tất cả chương", ""));
+      chapters.forEach(chapter => {
+        const label = /^\d+(?:[.,]\d+)?$/.test(chapter) ? `Chương ${chapter}` : chapter;
+        select.add(new Option(label, chapter));
+      });
+      if (!chapters.includes(selectedChapter)) selectedChapter = "";
+      select.value = selectedChapter;
     }
 
     function updateModeCount(mode) {
@@ -945,7 +949,7 @@
       cardElement.classList.toggle("no-plural", mode === "noPlural" || mode === "regularVerbs" || mode === "singleWords");
       cardElement.classList.toggle("verb-mode", mode === "verbs");
       document.getElementById("page-filter").hidden = mode !== "allWords";
-      document.getElementById("chapter-filter").value = String(selectedChapter);
+      document.getElementById("chapter-filter").value = selectedChapter;
       document.querySelectorAll(".mode-tab").forEach(tab => {
         const selected = tab.dataset.mode === mode;
         tab.setAttribute("aria-selected", String(selected));
@@ -1441,12 +1445,12 @@
     document.getElementById("repo-dialog-close").addEventListener("click", () => document.getElementById("repo-file-dialog").close());
     document.querySelectorAll("[data-direction]").forEach(button => button.addEventListener("click", () => startQuiz(button.dataset.direction)));
     document.getElementById("chapter-filter").addEventListener("change", event => {
-      const chapter = Number(event.target.value);
+      const chapter = event.target.value;
       if (!cardSets.allWords.length) {
         showToast("Chưa tải được bộ từ vựng tổng hợp. Hãy nhập file Excel trước.");
         return;
       }
-      if (!Number.isSafeInteger(chapter) || chapter < 0) {
+      if (chapter && !cardSets.allWords.some(card => card.chapter === chapter)) {
         showToast("Không nhận diện được chương đã chọn.");
         return;
       }
