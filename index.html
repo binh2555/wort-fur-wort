@@ -132,10 +132,8 @@
     .practice-button { min-height: 34px; padding: 0 13px; border: 0; border-radius: 5px; background: transparent; color: #64736a; cursor: pointer; font-size: 12px; font-weight: 700; }
     .practice-button[aria-pressed="true"] { background: var(--green); color: white; box-shadow: 0 2px 6px rgba(24,71,55,.14); }
     .page-filter { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 700; }
-    .page-filter input { width: 70px; min-height: 36px; padding: 0 8px; border: 1px solid #cbd7cd; border-radius: 5px; background: white; color: var(--ink); font: inherit; font-size: 12px; }
-    .page-filter input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-    .page-filter .practice-button { border: 1px solid #cbd7cd; background: white; color: var(--green-dark); }
-    .page-filter .practice-button:hover { background: var(--mint); }
+    .page-filter select { min-height: 36px; min-width: 170px; padding: 0 10px; border: 1px solid #cbd7cd; border-radius: 5px; background: white; color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+    .page-filter select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .practice-button:focus-visible, .quiz-option:focus-visible, .quiz-action:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     .study-column { min-width: 0; }
     .empty-state { min-height: 400px; display: grid; place-content: center; padding: 32px; border: 1px dashed #cbd7cd; border-radius: 9px; color: var(--muted); font-size: 14px; text-align: center; }
@@ -406,11 +404,12 @@
               <button class="practice-button" id="flashcard-mode-button" type="button" aria-pressed="true">Flashcard</button>
               <button class="practice-button" id="quiz-mode-button" type="button" aria-pressed="false">Trắc nghiệm</button>
             </div>
-            <form class="page-filter" id="page-filter" hidden>
-              <label for="page-filter-input">Số trang</label>
-              <input id="page-filter-input" type="number" min="0" step="1" value="0" inputmode="numeric" aria-label="Số trang cần tải; nhập 0 để tải tất cả">
-              <button class="practice-button" type="submit">Tải từ</button>
-            </form>
+            <label class="page-filter" id="page-filter" for="chapter-filter" hidden>
+              Chương
+              <select id="chapter-filter" aria-label="Chọn chương từ vựng">
+                <option value="0">Tất cả chương</option>
+              </select>
+            </label>
           </div>
           <div class="quiz-direction-switch" id="quiz-directions" role="group" aria-label="Chiều câu hỏi" hidden>
             <button class="practice-button" type="button" data-direction="deToVi" aria-pressed="true">Đức → Việt</button>
@@ -452,8 +451,8 @@
                     <div class="answer-value answer-meaning" id="back-meaning"></div>
                   </div>
                   <div class="answer-row all-words-row">
-                    <div class="answer-label">Số trang</div>
-                    <div class="answer-value answer-meaning" id="back-page"></div>
+                    <div class="answer-label">Chương</div>
+                    <div class="answer-value answer-meaning" id="back-chapter"></div>
                   </div>
                   <div class="answer-row all-words-row">
                     <div class="answer-label">Ví dụ</div>
@@ -604,7 +603,7 @@
     const storageKey = "wort-fur-wort-progress-v1";
     let activeMode = "plural";
     let cards = cardSets[activeMode];
-    let selectedPage = 0;
+    let selectedChapter = 0;
     let allWordsLoadPromise = null;
     let currentIndex = 0;
     let practiceMode = "flashcards";
@@ -660,7 +659,7 @@
             german: german || form,
             form: german ? form : "",
             meaning: String(row[2] ?? "").trim(),
-            page: Number.isFinite(Number(row[3])) && String(row[3] ?? "").trim() ? Number(row[3]) : null,
+            chapter: Number.isFinite(Number(row[3])) && String(row[3] ?? "").trim() ? Number(row[3]) : null,
             example: String(row[4] ?? "").trim(),
             partOfSpeech: String(row[5] ?? "").trim()
           };
@@ -819,7 +818,7 @@
       document.getElementById("back-root").textContent = card.german;
       document.getElementById("back-plural").textContent = card.form;
       document.getElementById("back-meaning").textContent = card.meaning;
-      document.getElementById("back-page").textContent = card.page ?? "—";
+      document.getElementById("back-chapter").textContent = card.chapter ?? "—";
       document.getElementById("back-example").textContent = card.example || "—";
       document.getElementById("back-part-of-speech").textContent = card.partOfSpeech || "—";
       document.getElementById("verb-root-value").textContent = card.german;
@@ -833,8 +832,17 @@
     }
 
     function getCardsForMode(mode) {
-      if (mode !== "allWords" || selectedPage === 0) return cardSets[mode];
-      return cardSets.allWords.filter(card => card.page === selectedPage);
+      if (mode !== "allWords" || selectedChapter === 0) return cardSets[mode];
+      return cardSets.allWords.filter(card => card.chapter === selectedChapter);
+    }
+
+    function updateChapterOptions() {
+      const select = document.getElementById("chapter-filter");
+      const chapters = [...new Set(cardSets.allWords.map(card => card.chapter).filter(Number.isSafeInteger))].sort((a, b) => a - b);
+      select.replaceChildren(new Option("Tất cả chương", "0"));
+      chapters.forEach(chapter => select.add(new Option(`Chương ${chapter}`, String(chapter))));
+      if (!chapters.includes(selectedChapter)) selectedChapter = 0;
+      select.value = String(selectedChapter);
     }
 
     function updateModeCount(mode) {
@@ -852,6 +860,7 @@
     function applyImportedCards(importedCards, sourceName) {
       cardSets[activeMode] = importedCards;
       sourceNames[activeMode] = sourceName;
+      if (activeMode === "allWords") updateChapterOptions();
       updateModeCount(activeMode);
       document.getElementById("source-name").textContent = sourceName;
       currentIndex = 0;
@@ -936,7 +945,7 @@
       cardElement.classList.toggle("no-plural", mode === "noPlural" || mode === "regularVerbs" || mode === "singleWords");
       cardElement.classList.toggle("verb-mode", mode === "verbs");
       document.getElementById("page-filter").hidden = mode !== "allWords";
-      document.getElementById("page-filter-input").value = String(selectedPage);
+      document.getElementById("chapter-filter").value = String(selectedChapter);
       document.querySelectorAll(".mode-tab").forEach(tab => {
         const selected = tab.dataset.mode === mode;
         tab.setAttribute("aria-selected", String(selected));
@@ -946,8 +955,8 @@
       document.getElementById("study-panel").setAttribute("aria-labelledby", tab.id);
       document.getElementById("page-title").textContent = modeTitles[mode];
       document.getElementById("source-name").textContent = sourceNames[mode];
-      document.getElementById("source-description").textContent = mode === "allWords" ? "Cột A-F: từ gốc, số nhiều, nghĩa, trang, ví dụ và loại từ." : mode === "plural" ? "Cột A là từ gốc; cột B và C là đáp án." : mode === "noPlural" ? "Cột A là từ; cột B là nghĩa tiếng Việt." : mode === "regularVerbs" || mode === "singleWords" ? "Cột A là từ tiếng Đức; cột B là nghĩa tiếng Việt." : "Cột A là động từ gốc; B-G là cách chia; H là nghĩa.";
-      document.getElementById("import-label").title = mode === "allWords" ? "Chọn Excel tổng hợp: cột A-F gồm từ, số nhiều, nghĩa, trang, ví dụ và loại từ" : mode === "plural" ? "Chọn Excel: cột A từ gốc, B dạng số nhiều, C nghĩa" : mode === "noPlural" || mode === "regularVerbs" ? "Chọn Excel: cột A từ tiếng Đức, B nghĩa tiếng Việt" : "Chọn Excel: cột A động từ gốc, B-G cách chia, H nghĩa";
+      document.getElementById("source-description").textContent = mode === "allWords" ? "Cột A-F: từ gốc, số nhiều, nghĩa, chương, ví dụ và loại từ." : mode === "plural" ? "Cột A là từ gốc; cột B và C là đáp án." : mode === "noPlural" ? "Cột A là từ; cột B là nghĩa tiếng Việt." : mode === "regularVerbs" || mode === "singleWords" ? "Cột A là từ tiếng Đức; cột B là nghĩa tiếng Việt." : "Cột A là động từ gốc; B-G là cách chia; H là nghĩa.";
+      document.getElementById("import-label").title = mode === "allWords" ? "Chọn Excel tổng hợp: cột A-F gồm từ, số nhiều, nghĩa, chương, ví dụ và loại từ" : mode === "plural" ? "Chọn Excel: cột A từ gốc, B dạng số nhiều, C nghĩa" : mode === "noPlural" || mode === "regularVerbs" ? "Chọn Excel: cột A từ tiếng Đức, B nghĩa tiếng Việt" : "Chọn Excel: cột A động từ gốc, B-G cách chia, H nghĩa";
       renderCard();
       if (practiceMode === "quiz" && cards.length) startQuiz();
     }
@@ -1431,27 +1440,22 @@
     document.getElementById("repo-import-button").addEventListener("click", openRepoFilePicker);
     document.getElementById("repo-dialog-close").addEventListener("click", () => document.getElementById("repo-file-dialog").close());
     document.querySelectorAll("[data-direction]").forEach(button => button.addEventListener("click", () => startQuiz(button.dataset.direction)));
-    document.getElementById("page-filter").addEventListener("submit", event => {
-      event.preventDefault();
-      const input = document.getElementById("page-filter-input");
-      const value = input.value.trim();
-      const page = Number(value);
-      if (!value || !Number.isSafeInteger(page) || page < 0) {
-        showToast("Nhập số trang là số nguyên từ 0 trở lên.");
-        input.focus();
-        return;
-      }
+    document.getElementById("chapter-filter").addEventListener("change", event => {
+      const chapter = Number(event.target.value);
       if (!cardSets.allWords.length) {
         showToast("Chưa tải được bộ từ vựng tổng hợp. Hãy nhập file Excel trước.");
         return;
       }
-      selectedPage = page;
+      if (!Number.isSafeInteger(chapter) || chapter < 0) {
+        showToast("Không nhận diện được chương đã chọn.");
+        return;
+      }
+      selectedChapter = chapter;
       cards = getCardsForMode("allWords");
       currentIndex = 0;
       updateModeCount("allWords");
       renderCard();
       if (practiceMode === "quiz" && cards.length) startQuiz();
-      if (!cards.length) showToast(`Không có từ vựng ở trang ${page}.`);
     });
     document.getElementById("quiz-next").addEventListener("click", advanceQuiz);
     document.getElementById("quiz-submit-answer").addEventListener("click", submitTypedQuizAnswer);
