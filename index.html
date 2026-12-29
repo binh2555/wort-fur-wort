@@ -176,6 +176,7 @@
     .face-index { position: absolute; top: 25px; right: 27px; color: #a0aaa3; font-size: 11px; font-variant-numeric: tabular-nums; }
     .word { max-width: 100%; overflow-wrap: anywhere; font-family: Georgia, "Times New Roman", serif; font-size: clamp(30px, 5vw, 52px); line-height: 1.18; }
     .word.de { color: var(--green-dark); }
+    .word.vi { color: var(--green-dark); font-family: "Segoe UI", Tahoma, sans-serif; font-size: clamp(22px, 3.6vw, 38px); font-weight: 650; line-height: 1.35; }
     .answer-details { width: min(100%, 490px); margin-top: 6px; text-align: left; }
     .flashcard.verb-mode .noun-details, .flashcard:not(.verb-mode) .verb-details { display: none; }
     .verb-details { width: min(100%, 490px); margin-top: 6px; text-align: left; }
@@ -404,6 +405,10 @@
               <button class="practice-button" id="flashcard-mode-button" type="button" aria-pressed="true">Flashcard</button>
               <button class="practice-button" id="quiz-mode-button" type="button" aria-pressed="false">Trắc nghiệm</button>
             </div>
+            <div class="practice-switch" id="flashcard-front-language" role="group" aria-label="Chọn mặt trước flashcard">
+              <button class="practice-button" type="button" data-front-language="vi" aria-pressed="true">Mặt trước: Việt</button>
+              <button class="practice-button" type="button" data-front-language="de" aria-pressed="false">Mặt trước: Đức</button>
+            </div>
             <label class="page-filter" id="page-filter" for="chapter-filter" hidden>
               Chương
               <select id="chapter-filter" aria-label="Chọn chương từ vựng">
@@ -429,9 +434,9 @@
           <div class="card-scene">
             <article class="flashcard" id="flashcard">
               <div class="card-face card-front">
-                <span class="face-label">Tiếng Đức</span>
+                <span class="face-label" id="front-label">Tiếng Việt</span>
                 <span class="face-index" id="front-index">01</span>
-                <div class="word de" id="front-word"></div>
+                <div class="word vi" id="front-word"></div>
                 <button class="flip-hint" type="button" data-flip>Xem đáp án</button>
               </div>
               <div class="card-face card-back">
@@ -607,6 +612,7 @@
     let allWordsLoadPromise = null;
     let currentIndex = 0;
     let practiceMode = "flashcards";
+    let flashcardFrontLanguage = "vi";
     let quizDirection = "deToVi";
     let quizDeck = [];
     let quizIndex = 0;
@@ -814,7 +820,12 @@
       const card = cards[currentIndex];
       cardElement.classList.toggle("no-plural", activeMode === "noPlural" || activeMode === "regularVerbs" || activeMode === "singleWords" || activeMode === "allWords" && !card.form);
       cardElement.classList.remove("is-flipped");
-      document.getElementById("front-word").textContent = card.german;
+      const frontWord = document.getElementById("front-word");
+      const showVietnamese = flashcardFrontLanguage === "vi";
+      frontWord.textContent = showVietnamese ? card.meaning : card.german;
+      frontWord.classList.toggle("vi", showVietnamese);
+      frontWord.classList.toggle("de", !showVietnamese);
+      document.getElementById("front-label").textContent = showVietnamese ? "Tiếng Việt" : "Tiếng Đức";
       document.getElementById("back-root").textContent = card.german;
       document.getElementById("back-plural").textContent = card.form;
       document.getElementById("back-meaning").textContent = card.meaning;
@@ -1055,6 +1066,7 @@
       document.getElementById("flashcard-mode-button").setAttribute("aria-pressed", String(!isQuiz));
       document.getElementById("quiz-mode-button").setAttribute("aria-pressed", String(isQuiz));
       document.getElementById("quiz-directions").hidden = !isQuiz;
+      document.getElementById("flashcard-front-language").hidden = isQuiz;
       document.getElementById("empty-state").hidden = hasCards;
       document.getElementById("flashcard-view").hidden = isQuiz || !hasCards;
       document.getElementById("quiz-view").hidden = !isQuiz || !hasCards;
@@ -1441,6 +1453,13 @@
     document.getElementById("mark-known").addEventListener("click", () => rateCard("known"));
     document.getElementById("flashcard-mode-button").addEventListener("click", () => setPracticeMode("flashcards"));
     document.getElementById("quiz-mode-button").addEventListener("click", () => setPracticeMode("quiz"));
+    document.querySelectorAll("[data-front-language]").forEach(button => button.addEventListener("click", () => {
+      flashcardFrontLanguage = button.dataset.frontLanguage;
+      document.querySelectorAll("[data-front-language]").forEach(option => {
+        option.setAttribute("aria-pressed", String(option === button));
+      });
+      renderCard();
+    }));
     document.getElementById("repo-import-button").addEventListener("click", openRepoFilePicker);
     document.getElementById("repo-dialog-close").addEventListener("click", () => document.getElementById("repo-file-dialog").close());
     document.querySelectorAll("[data-direction]").forEach(button => button.addEventListener("click", () => startQuiz(button.dataset.direction)));
